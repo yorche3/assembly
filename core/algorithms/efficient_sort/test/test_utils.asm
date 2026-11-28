@@ -70,6 +70,8 @@ init_test_counters:
     ret
 
 print_summary:
+    push rbp
+    mov rbp, rsp
     mov rdi, tests_run_message
     call print_string
     mov rdi, [tests_total]
@@ -88,6 +90,7 @@ print_summary:
     call print_number
     mov rdi, newline
     call print_string
+    pop rbp
     ret
 
 ; copy_array(dst rdi, src rsi, n rdx)

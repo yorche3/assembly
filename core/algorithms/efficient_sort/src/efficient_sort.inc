@@ -59,3 +59,13 @@ endstruc
 ; rb_left(const RedBlackNode *node) -> RedBlackNode * (0 for NIL)
 ; rb_right(const RedBlackNode *node) -> RedBlackNode * (0 for NIL)
 ; rb_key, rb_count, rb_left and rb_right require a non-NIL node.
+;
+; Source map / Mapa de fuentes:
+;   src/alloc.asm            map_anon
+;   src/quick_sort.asm       quick_sort, quick_help, partition
+;   src/merge_sort.asm       merge_sort, merge_help
+;   src/heap_sort.asm        sift_down, heap_build, heap_sort
+;   src/red_black_tree.asm   rb_init, llrb_insert, rb_insert, rb_to_sequence,
+;                            rb_free and their helpers
+;   src/inspect.asm          rb_root, rb_key, rb_count, rb_is_red, rb_left,
+;                            rb_right

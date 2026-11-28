@@ -69,8 +69,10 @@ section .data
     present_case dq 3, 0, empty_input, empty_output, 1, zero_input, zero_output, 1, minus_one_input, minus_one_output
 
 section .bss
-    work_data resq 8
-    snapshot_data resq 8
+    ; Longest case array the suite holds: keep every buffer in step with it.
+%define WORK_MAX 16
+    work_data resq WORK_MAX
+    snapshot_data resq WORK_MAX
     work_seq resb Sequence_size
 
 section .text
@@ -107,12 +109,15 @@ section .text
 %endmacro
 
 run_sort_tests:
+    push rbp
+    mov rbp, rsp
     print_str header
     sort_group quick_subject, quick_sort, 0
     sort_group merge_subject, merge_sort, 1
     sort_group heap_subject, heap_sort, 0
     sort_group red_black_subject, red_black_tree_sort, 1
     print_str newline
+    pop rbp
     ret
 
 ; run_sort_case(function rdi, case rsi, mode rdx) -> rax = 1 when every pair passes.
@@ -126,6 +131,7 @@ run_sort_case:
     push r14
     push r15
     push rbp
+    sub rsp, 8                      ; keep rsp % 16 == 0 for the calls below
     mov rbx, rdi
     mov r15, rsi
     mov rbp, rdx
@@ -203,6 +209,7 @@ run_sort_case:
 .pass:
     mov eax, 1
 .done:
+    add rsp, 8
     pop rbp
     pop r15
     pop r14
@@ -216,6 +223,7 @@ run_sort_case:
 run_absent_case:
     push rbx
     push r12
+    sub rsp, 8                      ; keep rsp % 16 == 0 for the calls below
     mov rbx, rdi
     mov r12, rsi
     xor edi, edi
@@ -230,6 +238,7 @@ run_absent_case:
 .fail:
     xor eax, eax
 .done:
+    add rsp, 8
     pop r12
     pop rbx
     ret

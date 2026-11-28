@@ -18,6 +18,7 @@ section .data
     descending_name db "should keep the invariants inserting [7, 6, 5, 4, 3, 2, 1]", 0
     counts_name db "should keep the invariants and counts inserting [2, 2, 1, 3, 2]", 0
     absent_name db "should return absent for absent storage or tree", 0
+    empty_name db "should return a present empty sequence for an empty tree", 0
 
     left_rotation_input dq 1, 2
     left_rotation_output dq 1, 2
@@ -59,6 +60,8 @@ section .text
 %endmacro
 
 run_tree_tests:
+    push rbp
+    mov rbp, rsp
     print_str header
     run_tree left_rotation_name, left_rotation_case
     run_tree right_rotation_name, right_rotation_case
@@ -67,10 +70,14 @@ run_tree_tests:
     run_tree descending_name, descending_case
     run_tree counts_name, counts_case
     run_test absent_subject, absent_name, test_absent
+    run_test absent_subject, empty_name, test_empty_sequence
     print_str newline
+    pop rbp
     ret
 
 test_absent:
+    push rbp
+    mov rbp, rsp
     xor edi, edi
     call rb_init
     test rax, rax
@@ -80,9 +87,49 @@ test_absent:
     test rax, rax
     jnz .fail
     mov eax, 1
+    pop rbp
     ret
 .fail:
     xor eax, eax
+    pop rbp
+    ret
+
+; Empty but present tree: the in-order sequence exists and has length 0, so it
+; stays distinct from an absent tree.
+test_empty_sequence:
+    push rbp
+    mov rbp, rsp
+    push rbx
+    sub rsp, 8                      ; keep rsp % 16 == 0 for the calls below
+    mov rdi, tree_fixture
+    call rb_init
+    test rax, rax
+    jz .fail
+    mov rdi, tree_fixture
+    call rb_to_sequence
+    test rax, rax
+    jz .fail_free
+    mov rbx, rax
+    cmp qword [rbx + Sequence.length], 0
+    jne .fail_release
+    mov rdi, rbx
+    call release_sequence
+    mov rdi, tree_fixture
+    call rb_free
+    mov eax, 1
+    jmp .done
+.fail_release:
+    mov rdi, rbx
+    call release_sequence
+.fail_free:
+    mov rdi, tree_fixture
+    call rb_free
+.fail:
+    xor eax, eax
+.done:
+    add rsp, 8
+    pop rbx
+    pop rbp
     ret
 
 ; run_tree_case(case rdi) -> rax = 1 when every insertion step and the final
@@ -92,6 +139,7 @@ run_tree_case:
     push r12
     push r13
     push r14
+    sub rsp, 8                      ; keep rsp % 16 == 0 for the calls below
     mov rbx, rdi
     mov r12, [rbx]
     mov rdi, tree_fixture
@@ -148,6 +196,7 @@ run_tree_case:
 .fail:
     xor eax, eax
 .done:
+    add rsp, 8
     pop r14
     pop r13
     pop r12
@@ -158,6 +207,7 @@ run_tree_case:
 check_tree:
     push rbx
     push r12
+    sub rsp, 8                      ; keep rsp % 16 == 0 for the calls below
     mov r12, rsi
     call rb_root
     mov rbx, rax
@@ -182,12 +232,16 @@ check_tree:
 .fail:
     xor eax, eax
 .done:
+    add rsp, 8
     pop r12
     pop rbx
     ret
 
 ; check_node(node rdi, lower ancestor rsi, upper ancestor rdx) -> black height
 ; (NIL = 1) or -1 on a violated invariant; adds node counts to count_sum.
+; Black height convention: NIL counts as one black node. CLRS counts NIL as
+; black too but excludes it from the number, and the invariant of equal black
+; heights holds under either convention, so the test reads the same.
 check_node:
     push rbx
     push r12
