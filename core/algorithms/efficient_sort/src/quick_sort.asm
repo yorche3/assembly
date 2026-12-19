@@ -14,13 +14,12 @@ section .text
 ; Input: RDI - pointer to the Sequence descriptor
 ; Output: RAX - same pointer as RDI, data sorted ascending in place.
 ;         RAX - 0 if the descriptor is absent (failure indicator).
-; clobbers: rax, rbx (saved/restored), r12 -> data, r13 -> size(arr) - 1
 global quick_sort
 quick_sort:
-    test    rdi, rdi        ; if arr is absent return absent
+    test    rdi, rdi        ; <rdi = arr> absent?
     jz      .absent
     cmp     qword [rdi + Sequence.length], 1
-    jbe     .identity       ; if size(arr) <= 1 return arr
+    jbe     .identity       ; <size(arr) <= 1>: already ordered
 
     push    rbp
     mov     rbp, rsp
@@ -29,16 +28,16 @@ quick_sort:
     push    r13
     sub     rsp, 8          ; keep rsp % 16 == 0 before every call
 
-    mov     rbx, rdi        ; arr
-    mov     r12, [rdi + Sequence.data]
-    mov     r13, [rdi + Sequence.length]
-    dec     r13             ; high = size(arr) - 1
-    mov     rdi, r12        ; quick_sort_help(arr, 0, high)
-    xor     esi, esi
-    mov     rdx, r13
-    call    quick_help
+    mov     rbx, rdi                        ; <rbx <- rdi (arr)> kept across calls
+    mov     r12, [rdi + Sequence.data]      ; <r12 <- arr.data (base of the cells)>
+    mov     r13, [rdi + Sequence.length]    ; <r13 <- arr.length (size(arr))>
+    dec     r13                             ; <r13 = high = size(arr) - 1>
+    mov     rdi, r12                        ; <rdi <- r12 (data)>
+    xor     esi, esi                        ; <esi <- 0 (low)>
+    mov     rdx, r13                        ; <rdx <- r13 (high)>
+    call    quick_help                      ; <rax <- unused>
 
-    mov     rax, rbx        ; return arr
+    mov     rax, rbx                        ; <rax <- rbx (arr)> return value
     add     rsp, 8
     pop     r13
     pop     r12
@@ -46,10 +45,10 @@ quick_sort:
     pop     rbp
     ret
 .identity:
-    mov     rax, rdi        ; 0 or 1 element: already ordered
+    mov     rax, rdi        ; <rax <- rdi (arr)>, already ordered
     ret
 .absent:
-    xor     eax, eax        ; return 0 if the descriptor is absent
+    xor     eax, eax        ; <rax <- 0 (ABSENT)>
     ret
 
 ; Quick sort helper: quick_sort_help(data, low, high), inclusive bounds
@@ -58,9 +57,8 @@ quick_sort:
 ; Why: the smaller-partition rule bounds the stack to O(log n) even when the
 ; partition is unbalanced, because only the small side is pushed as a frame.
 ; Input: RDI - data, RSI - low, RDX - high
-; clobbers: rax, rbx (saved/restored), r12 -> low, r13 -> high, r14 -> p
 quick_help:
-    cmp     rsi, rdx        ; while low < high
+    cmp     rsi, rdx        ; <rsi = low, rdx = high> while low < high
     jge     .ret
 
     push    rbp
@@ -72,37 +70,37 @@ quick_help:
     push    r15
     sub     rsp, 8          ; keep rsp % 16 == 0 before every call
 
-    mov     rbx, rdi        ; data
-    mov     r12, rsi        ; low
-    mov     r13, rdx        ; high
+    mov     rbx, rdi        ; <rbx <- rdi (data)>
+    mov     r12, rsi        ; <r12 <- rsi (low)>
+    mov     r13, rdx        ; <r13 <- rdx (high)>
 .loop:
     cmp     r12, r13
     jge     .finish         ; while low < high
-    mov     rdi, rbx
-    mov     rsi, r12
-    mov     rdx, r13
+    mov     rdi, rbx        ; <rdi <- rbx (data)>
+    mov     rsi, r12        ; <rsi <- r12 (low)>
+    mov     rdx, r13        ; <rdx <- r13 (high)>
     call    partition       ; p = partition(arr, low, high)
-    mov     r14, rax
+    mov     r14, rax        ; <r14 <- rax (p)> boundary kept for the split
 
-    mov     rax, r14        ; p - low
+    mov     rax, r14        ; <rax <- r14 (p)> then p - low = left side size
     sub     rax, r12
-    mov     rcx, r13        ; high - p - 1
+    mov     rcx, r13        ; <rcx <- r13 (high)> then high - p - 1 = right size
     sub     rcx, r14
     dec     rcx
-    cmp     rax, rcx        ; if p - low < high - p - 1
+    cmp     rax, rcx        ; if p - low < high - p - 1 the left side is smaller
     jge     .right_smaller
-    mov     rdi, rbx        ; quick_sort_help(arr, low, p)
-    mov     rsi, r12
-    mov     rdx, r14
+    mov     rdi, rbx        ; <rdi <- rbx (data)>
+    mov     rsi, r12        ; <rsi <- r12 (low)>
+    mov     rdx, r14        ; <rdx <- r14 (p)> recurse on the left side
     call    quick_help
-    lea     r12, [r14 + 1]  ; low = p + 1
+    lea     r12, [r14 + 1]  ; <r12 <- p + 1 (low)> the larger side loops
     jmp     .loop
 .right_smaller:
-    mov     rdi, rbx        ; quick_sort_help(arr, p + 1, high)
-    lea     rsi, [r14 + 1]
-    mov     rdx, r13
+    mov     rdi, rbx        ; <rdi <- rbx (data)>
+    lea     rsi, [r14 + 1]  ; <rsi <- p + 1> recurse on the right side
+    mov     rdx, r13        ; <rdx <- r13 (high)>
     call    quick_help
-    mov     r13, r14        ; high = p
+    mov     r13, r14        ; <r13 <- r14 (p) = high> the larger side loops
     jmp     .loop
 .finish:
     add     rsp, 8
@@ -124,7 +122,6 @@ quick_help:
 ; the sign of a possibly negative difference.
 ; Input: RDI - data, RSI - low, RDX - high
 ; Output: RAX - boundary p with low <= p < high (not the pivot's final place)
-; clobbers: rax, rbx (saved/restored), r12 -> i, r13 -> j, r14 -> pivot
 partition:
     push    rbx
     push    r12
@@ -132,43 +129,43 @@ partition:
     push    r14
     sub     rsp, 8          ; keep rsp % 16 == 0 before every call
 
-    mov     rbx, rdi        ; data
-    mov     r12, rsi        ; i = low
-    mov     r13, rdx        ; j = high
-    mov     rax, rdx        ; pivot = arr[low + div(high - low, 2)]
-    sub     rax, rsi
-    sar     rax, 1
-    add     rax, rsi
-    mov     r14, [rbx + rax * 8]
+    mov     rbx, rdi        ; <rbx <- rdi (data)>
+    mov     r12, rsi        ; <r12 <- rsi (i = low)>
+    mov     r13, rdx        ; <r13 <- rdx (j = high)>
+    mov     rax, rdx        ; <rax <- rdx (high)>
+    sub     rax, rsi        ; <rax = high - low>
+    sar     rax, 1          ; <rax = div(high - low, 2)>, signed shift
+    add     rax, rsi        ; <rax = low + div(high - low, 2)> middle index
+    mov     r14, [rbx + rax * 8]    ; <r14 <- arr[rax] (pivot)> from the middle
 .scan_i:
-    cmp     r12, r13        ; while i < high and arr[i] < pivot: i = i + 1
+    cmp     r12, r13        ; <r12 = i, r13 = j> while i < high and arr[i] < pivot
     jge     .scan_i_done
-    mov     rax, [rbx + r12 * 8]
-    cmp     rax, r14
+    mov     rax, [rbx + r12 * 8]    ; <rax <- arr[i]>
+    cmp     rax, r14        ; arr[i] against the pivot
     jge     .scan_i_done
-    inc     r12
+    inc     r12             ; <r12 = i + 1>
     jmp     .scan_i
 .scan_i_done:
 .scan_j:
-    cmp     r13, r12        ; while j > low and arr[j] > pivot: j = j - 1
+    cmp     r13, r12        ; while j > low and arr[j] > pivot
     jle     .scan_j_done
-    mov     rax, [rbx + r13 * 8]
-    cmp     rax, r14
+    mov     rax, [rbx + r13 * 8]    ; <rax <- arr[j]>
+    cmp     rax, r14        ; arr[j] against the pivot
     jle     .scan_j_done
-    dec     r13
+    dec     r13             ; <r13 = j - 1>
     jmp     .scan_j
 .scan_j_done:
     cmp     r12, r13        ; if i >= j return j
     jge     .split
-    mov     rax, [rbx + r12 * 8]    ; swap(arr, i, j)
-    mov     rcx, [rbx + r13 * 8]
-    mov     [rbx + r12 * 8], rcx
-    mov     [rbx + r13 * 8], rax
-    inc     r12             ; i = i + 1
-    dec     r13             ; j = j - 1
+    mov     rax, [rbx + r12 * 8]    ; <rax <- arr[i]> swap temporary
+    mov     rcx, [rbx + r13 * 8]    ; <rcx <- arr[j]>
+    mov     [rbx + r12 * 8], rcx    ; <arr[i] <- rcx>
+    mov     [rbx + r13 * 8], rax    ; <arr[j] <- rax>
+    inc     r12             ; <r12 = i + 1>
+    dec     r13             ; <r13 = j - 1>
     jmp     .scan_i
 .split:
-    mov     rax, r13
+    mov     rax, r13        ; <rax <- r13 (j)> boundary = return value
     add     rsp, 8
     pop     r14
     pop     r13

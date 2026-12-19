@@ -19,11 +19,9 @@ section .text
 ; Output: RAX - new Sequence descriptor with the sorted copy.
 ;         RAX - 0 when the descriptor is absent or the mapping fails.
 ; The result is one mmap region: the descriptor followed by its data.
-; clobbers: rax, rbx (saved/restored), r12 -> size, r13 -> result,
-;           r14 -> buffer
 global merge_sort
 merge_sort:
-    test    rdi, rdi        ; if arr is absent return absent
+    test    rdi, rdi        ; <rdi = arr> absent?
     jz      .absent
 
     push    rbp
@@ -35,48 +33,48 @@ merge_sort:
     push    r15
     sub     rsp, 8          ; keep rsp % 16 == 0 before every call
 
-    mov     rbx, rdi        ; arr
-    mov     r12, [rdi + Sequence.length]
+    mov     rbx, rdi        ; <rbx <- rdi (arr)>
+    mov     r12, [rdi + Sequence.length]    ; <r12 <- arr.length (size)>
 
-    lea     rdi, [r12 * 8 + Sequence_size]  ; descriptor + data
-    call    map_anon
+    lea     rdi, [r12 * 8 + Sequence_size]  ; <rdi <- descriptor + n * 8>
+    call    map_anon        ; <rax <- mapped address, or -errno>
     test    rax, rax
-    js      .fail
-    mov     r13, rax        ; result
-    mov     [r13 + Sequence.length], r12
-    lea     rcx, [r13 + Sequence_size]
-    mov     [r13 + Sequence.data], rcx
+    js      .fail           ; negative: the mapping failed
+    mov     r13, rax        ; <r13 <- rax (result)>
+    mov     [r13 + Sequence.length], r12    ; <result.length <- r12 (size)>
+    lea     rcx, [r13 + Sequence_size]      ; <rcx <- result.data (cells)>
+    mov     [r13 + Sequence.data], rcx      ; <result.data <- rcx>
 
     ; copy_sequence(arr): the source keeps its values
-    mov     rdi, rcx
-    mov     rsi, [rbx + Sequence.data]
-    mov     rcx, r12
+    mov     rdi, rcx                        ; <rdi <- rcx (result data)> dest
+    mov     rsi, [rbx + Sequence.data]      ; <rsi <- arr.data>         source
+    mov     rcx, r12                        ; <rcx <- r12 (size)>       count
     rep     movsq
 
     cmp     r12, 2
     jb      .ready          ; size(arr) <= 1: the copy is the answer
 
-    mov     rdi, r12        ; merge buffer, O(n)
-    shl     rdi, 3
-    call    map_anon
+    mov     rdi, r12        ; <rdi <- r12 (size)>
+    shl     rdi, 3          ; <rdi = size * 8> buffer bytes
+    call    map_anon        ; <rax <- mapped address, or -errno>
     test    rax, rax
     js      .fail_unmap
-    mov     r14, rax
+    mov     r14, rax        ; <r14 <- rax (buffer)>
 
-    mov     rdi, [r13 + Sequence.data]     ; merge_help(data, buffer, 0, n-1)
-    mov     rsi, r14
-    xor     edx, edx
-    mov     rcx, r12
-    dec     rcx
+    mov     rdi, [r13 + Sequence.data]      ; <rdi <- result.data>
+    mov     rsi, r14                        ; <rsi <- r14 (buffer)>
+    xor     edx, edx                        ; <edx <- 0 (low)>
+    mov     rcx, r12                        ; <rcx <- r12 (size)>
+    dec     rcx                             ; <rcx = high = size - 1>
     call    merge_help
 
-    mov     rdi, r14        ; release the buffer
-    mov     rsi, r12
-    shl     rsi, 3
-    mov     eax, 11         ; syscall munmap
+    mov     rdi, r14        ; <rdi <- r14 (buffer)> munmap address
+    mov     rsi, r12        ; <rsi <- r12 (size)>
+    shl     rsi, 3          ; <rsi = size * 8> munmap length
+    mov     eax, 11         ; <eax <- 11> syscall munmap
     syscall
 .ready:
-    mov     rax, r13        ; return the sorted copy
+    mov     rax, r13        ; <rax <- r13 (result)> return value
     add     rsp, 8
     pop     r15
     pop     r14
@@ -86,12 +84,12 @@ merge_sort:
     pop     rbp
     ret
 .fail_unmap:
-    mov     rdi, r13        ; nothing is returned: release the result
-    lea     rsi, [r12 * 8 + Sequence_size]
+    mov     rdi, r13        ; <rdi <- r13 (result)> release the partial result
+    lea     rsi, [r12 * 8 + Sequence_size]  ; <rsi <- descriptor + n * 8>
     mov     eax, 11
     syscall
 .fail:
-    xor     eax, eax
+    xor     eax, eax        ; <rax <- 0 (ABSENT)>
     add     rsp, 8
     pop     r15
     pop     r14
@@ -101,7 +99,7 @@ merge_sort:
     pop     rbp
     ret
 .absent:
-    xor     eax, eax        ; return 0 if the descriptor is absent
+    xor     eax, eax        ; <rax <- 0 (ABSENT)>
     ret
 
 ; Merge sort helper: merge_help(data, buffer, low, high), inclusive bounds
@@ -111,10 +109,8 @@ merge_sort:
 ; the merge stable; the buffer is one allocation reused by every level, so
 ; auxiliary memory stays O(n) instead of O(n log n).
 ; Input: RDI - data, RSI - buffer, RDX - low, RCX - high
-; clobbers: rax, rbx (saved/restored), r12 -> buffer, r13 -> low,
-;           r14 -> high, r15 -> mid
 merge_help:
-    cmp     rdx, rcx        ; if low >= high return
+    cmp     rdx, rcx        ; <rdx = low, rcx = high> if low >= high return
     jge     .ret
 
     push    rbp
@@ -126,87 +122,87 @@ merge_help:
     push    r15
     sub     rsp, 40         ; locals: i, j, k; rsp % 16 == 0 before calls
 
-    mov     rbx, rdi        ; data
-    mov     r12, rsi        ; buffer
-    mov     r13, rdx        ; low
-    mov     r14, rcx        ; high
-    mov     rax, r14        ; mid = low + div(high - low, 2)
-    sub     rax, r13
-    shr     rax, 1
-    add     rax, r13
-    mov     r15, rax
+    mov     rbx, rdi        ; <rbx <- rdi (data)>
+    mov     r12, rsi        ; <r12 <- rsi (buffer)>
+    mov     r13, rdx        ; <r13 <- rdx (low)>
+    mov     r14, rcx        ; <r14 <- rcx (high)>
+    mov     rax, r14        ; <rax <- r14 (high)>
+    sub     rax, r13        ; <rax = high - low>
+    shr     rax, 1          ; <rax = div(high - low, 2)>
+    add     rax, r13        ; <rax = low + div(...)> middle index
+    mov     r15, rax        ; <r15 <- rax (mid)>
 
-    mov     rdi, rbx        ; merge_help(data, buffer, low, mid)
-    mov     rsi, r12
-    mov     rdx, r13
-    mov     rcx, r15
+    mov     rdi, rbx        ; <rdi <- rbx (data)>
+    mov     rsi, r12        ; <rsi <- r12 (buffer)>
+    mov     rdx, r13        ; <rdx <- r13 (low)>
+    mov     rcx, r15        ; <rcx <- r15 (mid)>
     call    merge_help
-    mov     rdi, rbx        ; merge_help(data, buffer, mid + 1, high)
-    mov     rsi, r12
-    lea     rdx, [r15 + 1]
-    mov     rcx, r14
+    mov     rdi, rbx        ; <rdi <- rbx (data)>
+    mov     rsi, r12        ; <rsi <- r12 (buffer)>
+    lea     rdx, [r15 + 1]  ; <rdx <- mid + 1>
+    mov     rcx, r14        ; <rcx <- r14 (high)>
     call    merge_help
 
-    mov     [rsp], r13      ; i = low
-    lea     rax, [r15 + 1]
-    mov     [rsp + 8], rax  ; j = mid + 1
-    mov     [rsp + 16], r13 ; k = low
+    mov     [rsp], r13      ; <[rsp] = i <- r13 (low)>
+    lea     rax, [r15 + 1]  ; <rax <- mid + 1>
+    mov     [rsp + 8], rax  ; <[rsp + 8] = j <- rax (mid + 1)>
+    mov     [rsp + 16], r13 ; <[rsp + 16] = k <- r13 (low)>
 .merge_loop:
-    mov     rax, [rsp]      ; while i <= mid and j <= high
+    mov     rax, [rsp]      ; <rax <- i> while i <= mid and j <= high
     cmp     rax, r15
     jg      .drain_right
-    mov     rcx, [rsp + 8]
+    mov     rcx, [rsp + 8]  ; <rcx <- j>
     cmp     rcx, r14
     jg      .drain_left
-    mov     rdx, [rbx + rax * 8]    ; left[i]
-    mov     r8, [rbx + rcx * 8]     ; right[j]
-    cmp     rdx, r8         ; if left[i] <= right[j]
+    mov     rdx, [rbx + rax * 8]    ; <rdx <- arr[i]> (left cell)
+    mov     r8, [rbx + rcx * 8]     ; <r8 <- arr[j]> (right cell)
+    cmp     rdx, r8         ; if left <= right take the left (stable)
     jg      .take_right
-    mov     r9, [rsp + 16]  ; buffer[k] = left[i]
-    mov     [r12 + r9 * 8], rdx
-    inc     rax
-    mov     [rsp], rax      ; i = i + 1
-    inc     r9
-    mov     [rsp + 16], r9  ; k = k + 1
+    mov     r9, [rsp + 16]  ; <r9 <- k>
+    mov     [r12 + r9 * 8], rdx     ; <buffer[k] <- rdx (left)>
+    inc     rax             ; <rax = i + 1>
+    mov     [rsp], rax      ; <i <- rax>
+    inc     r9              ; <r9 = k + 1>
+    mov     [rsp + 16], r9  ; <k <- r9>
     jmp     .merge_loop
 .take_right:
-    mov     r9, [rsp + 16]  ; buffer[k] = right[j]
-    mov     [r12 + r9 * 8], r8
-    inc     rcx
-    mov     [rsp + 8], rcx  ; j = j + 1
-    inc     r9
-    mov     [rsp + 16], r9  ; k = k + 1
+    mov     r9, [rsp + 16]  ; <r9 <- k>
+    mov     [r12 + r9 * 8], r8      ; <buffer[k] <- r8 (right)>
+    inc     rcx             ; <rcx = j + 1>
+    mov     [rsp + 8], rcx  ; <j <- rcx>
+    inc     r9              ; <r9 = k + 1>
+    mov     [rsp + 16], r9  ; <k <- r9>
     jmp     .merge_loop
 .drain_left:
-    mov     rax, [rsp]      ; while i <= mid
+    mov     rax, [rsp]      ; <rax <- i> while i <= mid
     cmp     rax, r15
     jg      .copy_back
-    mov     rdx, [rbx + rax * 8]
-    mov     r9, [rsp + 16]
-    mov     [r12 + r9 * 8], rdx
-    inc     rax
-    mov     [rsp], rax
-    inc     r9
-    mov     [rsp + 16], r9
+    mov     rdx, [rbx + rax * 8]    ; <rdx <- arr[i]>
+    mov     r9, [rsp + 16]  ; <r9 <- k>
+    mov     [r12 + r9 * 8], rdx     ; <buffer[k] <- rdx>
+    inc     rax             ; <rax = i + 1>
+    mov     [rsp], rax      ; <i <- rax>
+    inc     r9              ; <r9 = k + 1>
+    mov     [rsp + 16], r9  ; <k <- r9>
     jmp     .drain_left
 .drain_right:
-    mov     rcx, [rsp + 8]  ; while j <= high
+    mov     rcx, [rsp + 8]  ; <rcx <- j> while j <= high
     cmp     rcx, r14
     jg      .copy_back
-    mov     rdx, [rbx + rcx * 8]
-    mov     r9, [rsp + 16]
-    mov     [r12 + r9 * 8], rdx
-    inc     rcx
-    mov     [rsp + 8], rcx
-    inc     r9
-    mov     [rsp + 16], r9
+    mov     rdx, [rbx + rcx * 8]    ; <rdx <- arr[j]>
+    mov     r9, [rsp + 16]  ; <r9 <- k>
+    mov     [r12 + r9 * 8], rdx     ; <buffer[k] <- rdx>
+    inc     rcx             ; <rcx = j + 1>
+    mov     [rsp + 8], rcx  ; <j <- rcx>
+    inc     r9              ; <r9 = k + 1>
+    mov     [rsp + 16], r9  ; <k <- r9>
     jmp     .drain_right
 .copy_back:
-    lea     rdi, [rbx + r13 * 8]    ; data[low..high] = buffer[low..high]
-    lea     rsi, [r12 + r13 * 8]
-    mov     rcx, r14
-    sub     rcx, r13
-    inc     rcx
+    lea     rdi, [rbx + r13 * 8]    ; <rdi <- data + low>   destination
+    lea     rsi, [r12 + r13 * 8]    ; <rsi <- buffer + low> source
+    mov     rcx, r14        ; <rcx <- r14 (high)>
+    sub     rcx, r13        ; <rcx = high - low>
+    inc     rcx             ; <rcx = high - low + 1> count
     rep     movsq
 
     add     rsp, 40

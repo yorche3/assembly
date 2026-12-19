@@ -4,6 +4,13 @@
 ; A sequence is absent only when its descriptor pointer is 0. A present empty
 ; sequence has length 0 and may have a 0 data pointer. NIL is the null pointer
 ; and behaves as a black leaf: is_red(NIL) is false and no field of NIL is read.
+;
+; Register flow notation, used only inside comments of the sources:
+;   <r13 = high>           what a register holds from this instruction on
+;   <rdx <- r13 (high)>    a copy: destination <- source, value in parentheses
+;   <rax <- p>             rax is named after the value it carries, because it
+;                          is copied into another register right away
+; NASM syntax is `mov dest, src`: `mov rdx, r13` copies r13 into rdx.
 %define ABSENT 0
 %define BLACK 0
 %define RED 1
