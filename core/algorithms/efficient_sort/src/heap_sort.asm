@@ -6,6 +6,13 @@ section .text
 ; with no linked-node allocation.
 
 ; Sift-down step of the flat max-heap
+; Steps: 1) absent or invalid bounds -> ABSENT without touching anything
+;        2) while root has children: pick the largest of root, left, right
+;        3) if root is still the largest, stop  4) swap root with that child
+;        and descend into it.
+; Why: `shr r9, 1` is div(n, 2) and marks the first leaf index, so the loop
+; stops before reading a child past the active range; the pushes come in an
+; even count, which keeps rsp 16-byte aligned without a padding slot.
 ; Input: RDI - pointer to the Sequence descriptor
 ;        RSI - heap prefix length n
 ;        RDX - node to repair
@@ -74,6 +81,8 @@ sift_down:
     ret
 
 ; Heap construction step: for i = div(n, 2) - 1 downto 0: sift_down(arr, n, i)
+; Why: starting at the last parent and moving up means every subtree is
+; already a heap when its root is sifted, so the whole build costs O(n).
 ; Input: RDI - pointer to the Sequence descriptor
 ; Output: RAX - same pointer as RDI, max-heap built in place.
 ;         RAX - 0 for an absent descriptor; length <= 1 is a no-op.
@@ -113,6 +122,11 @@ heap_build:
     ret
 
 ; Heap sort function
+; Steps: 1) heap_build(arr)  2) for i = n - 1 downto 1: swap the root (the
+;        maximum) with arr[i]  3) sift_down(arr, i, 0) over the shrunk heap
+;        4) return the same descriptor.
+; Why: after step 2 the suffix [i, n) is sorted and out of the heap, so each
+; sift works on a shorter prefix and the whole sort stays in place.
 ; Input: RDI - pointer to the Sequence descriptor
 ; Output: RAX - same pointer as RDI, data sorted ascending in place.
 ;         RAX - 0 if the descriptor is absent (failure indicator).

@@ -6,6 +6,11 @@ section .text
 ; and iterates on the larger one to keep stack depth O(log n).
 
 ; Quick sort function
+; Steps: 1) absent -> ABSENT  2) size <= 1 -> return arr as it is
+;        3) save the callee-saved registers used below  4) quick_help(arr, 0,
+;        size - 1)  5) return the same descriptor (in place).
+; Why: `sub rsp, 8` after the four pushes keeps rsp 16-byte aligned, as the ABI
+; requires at every call site.
 ; Input: RDI - pointer to the Sequence descriptor
 ; Output: RAX - same pointer as RDI, data sorted ascending in place.
 ;         RAX - 0 if the descriptor is absent (failure indicator).
@@ -48,9 +53,11 @@ quick_sort:
     ret
 
 ; Quick sort helper: quick_sort_help(data, low, high), inclusive bounds
+; Steps: while low < high -> 1) partition the range and get the boundary p
+;        2) recurse on the smaller side  3) keep the larger side in the loop.
+; Why: the smaller-partition rule bounds the stack to O(log n) even when the
+; partition is unbalanced, because only the small side is pushed as a frame.
 ; Input: RDI - data, RSI - low, RDX - high
-; The smaller side is recursed and the larger one is iterated, so the stack
-; stays O(log n) as the pseudocode requires.
 ; clobbers: rax, rbx (saved/restored), r12 -> low, r13 -> high, r14 -> p
 quick_help:
     cmp     rsi, rdx        ; while low < high
@@ -109,6 +116,12 @@ quick_help:
     ret
 
 ; Hoare partition around the middle value
+; Steps: 1) pivot = arr[low + div(high - low, 2)]  2) advance i while
+;        arr[i] < pivot  3) retreat j while arr[j] > pivot  4) while i < j swap
+;        and advance both  5) return j as the boundary.
+; Why: the `i < high` and `j > low` guards stop each scan at the pivot's own
+; slot, so neither scan can run past the range; `sar` divides by two keeping
+; the sign of a possibly negative difference.
 ; Input: RDI - data, RSI - low, RDX - high
 ; Output: RAX - boundary p with low <= p < high (not the pivot's final place)
 ; clobbers: rax, rbx (saved/restored), r12 -> i, r13 -> j, r14 -> pivot

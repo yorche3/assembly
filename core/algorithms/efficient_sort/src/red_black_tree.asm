@@ -7,6 +7,9 @@ section .text
 ; Left-leaning red-black tree (LLRB) sort with per-key count.
 ; NIL is the null pointer (0), a conceptual black leaf: is_red(NIL) is false
 ; and no field of NIL is read. Each node is one mmap region, released by rb_free.
+; Why the colour swaps on a rotation: the colour belongs to the incoming link,
+; so the child takes the colour of the node it replaces while the node goes
+; red; that keeps count travelling with its key.
 
 ; Tree initialization
 ; Input: RDI - pointer to the RedBlackTree descriptor
@@ -78,9 +81,15 @@ llrb_rotate_right:
     ret
 
 ; Reference LLRB insertion: llrb_insert(node, value)
+; Steps: 1) NIL -> new node with count 1  2) descend left or right by key, or
+;        bump the counter of an equal key  3) on the way back repair in order:
+;        rotate left if right is red and left is not, rotate right if left and
+;        left-left are red, flip colours if both children are red.
+; Why the order matters: one rotation can expose the next rule, so each check
+; reads the node returned by the previous one. The returned root may still be
+; red; rb_insert blackens it as a completed insertion.
 ; Input: RDI - subtree root (NIL allowed), RSI - value
 ; Output: RAX - new subtree root, or 0 when a node cannot be allocated.
-; The returned root may be red: rb_insert blackens it as a completed insertion.
 ; clobbers: rax, rbx (saved/restored), r12 -> value, r13 -> scratch
 global llrb_insert
 llrb_insert:
@@ -170,6 +179,10 @@ llrb_insert:
     ret
 
 ; Completed insertion: rb_insert(tree, value)
+; Steps: 1) absent storage -> ABSENT  2) llrb_insert on the root  3) paint the
+;        returned root black  4) return the same descriptor.
+; Why: LLRB repairs happen on the way back and leave the root red, so the
+; completed insertion is the one that restores the black root.
 ; Input: RDI - pointer to the RedBlackTree descriptor, RSI - value
 ; Output: RAX - same pointer as RDI with the value inserted and the root black.
 ;         RAX - 0 on absent storage or allocation failure.
@@ -233,6 +246,9 @@ tree_total:
     ret
 
 ; append_in_order(node, result): in-order emission with the multiplicity
+; Steps: left subtree -> this key, count times -> right subtree.
+; Why the cursor travels in rax: the output is one preallocated block, so the
+; emission appends by moving a cursor and costs O(n) without concatenating.
 ; Input: RDI - subtree root, RSI - data pointer, RDX - cursor
 ; Output: RAX - cursor after the emitted keys
 ; clobbers: rax, rbx (saved/restored), r12 -> data, r13 -> cursor

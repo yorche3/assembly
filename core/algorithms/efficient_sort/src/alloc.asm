@@ -1,6 +1,10 @@
 section .text
 
 ; Anonymous mapping used for the sequences and the tree nodes of the module.
+; Steps: fill the six argument registers of mmap (syscall 9) and issue it.
+; Why: a negative return is an errno, not an address, so every caller tests
+; the sign of rax (`js`) before using it; the kernel rounds the length up to a
+; page, which is why the callers unmap with their own computed length.
 ; Input: RDI - bytes to map (the kernel rounds the length up to a page)
 ; Output: RAX - mapped address, or a negative errno
 ; clobbers: rax, rcx, rdx, rsi, rdi, r8, r9, r10, r11

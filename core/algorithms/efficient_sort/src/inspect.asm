@@ -2,11 +2,10 @@
 
 section .text
 
-; Inspection surface of the tree: the suite reads the structure to verify the
-; red-black invariants after every completed insertion, because the nodes live
-; in the module and the tests are a separate program.
-; NIL is the null pointer; rb_root accepts an absent descriptor, and the node
-; accessors require a non-NIL node as the contract states.
+; Inspection surface of the tree (test surface, not a domain API): the suite
+; reads the structure to verify the red-black invariants after every completed
+; insertion, because the nodes live in the module and the tests are a separate
+; program. The accessors are one `mov` each, so they carry no step comments.
 
 ; Input: RDI - pointer to the RedBlackTree descriptor (absent allowed)
 ; Output: RAX - root node, or 0 for NIL / absent descriptor

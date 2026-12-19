@@ -8,6 +8,13 @@ section .text
 ; halves with one auxiliary buffer into a new result sequence, preserving input.
 
 ; Merge sort function
+; Steps: 1) absent -> ABSENT  2) map the result (descriptor + n elements)
+;        3) copy_sequence(arr) into it  4) size <= 1 -> the copy is the answer
+;        5) map an O(n) merge buffer  6) merge_help(data, buffer, 0, n - 1)
+;        7) release the buffer and return the new descriptor.
+; Why: the input is never written, so a single copy up front covers the
+; zero/one-element cases too; on a failed second mapping the partial result is
+; released with munmap instead of being returned.
 ; Input: RDI - pointer to the Sequence descriptor, never written
 ; Output: RAX - new Sequence descriptor with the sorted copy.
 ;         RAX - 0 when the descriptor is absent or the mapping fails.
@@ -98,6 +105,11 @@ merge_sort:
     ret
 
 ; Merge sort helper: merge_help(data, buffer, low, high), inclusive bounds
+; Steps: 1) mid = low + div(high - low, 2)  2) sort [low, mid] and [mid + 1,
+;        high]  3) merge both into the buffer  4) copy the merged run back.
+; Why: `left[i] <= right[j]` takes from the left on ties, which is what makes
+; the merge stable; the buffer is one allocation reused by every level, so
+; auxiliary memory stays O(n) instead of O(n log n).
 ; Input: RDI - data, RSI - buffer, RDX - low, RCX - high
 ; clobbers: rax, rbx (saved/restored), r12 -> buffer, r13 -> low,
 ;           r14 -> high, r15 -> mid
