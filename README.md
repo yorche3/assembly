@@ -9,7 +9,7 @@ Proyectos en **Assembly x86-64** con **NASM**, usando únicamente la biblioteca 
 | Módulo | Descripción |
 |--------|-------------|
 | [`core/foundations/`](core/foundations/) | **Fase 0 — Fundamentos**: `hello_world`, `hello_user`, `calculator`, `numbers` |
-| [`core/algorithms/`](core/algorithms/) | **Fase 1 — Algoritmos Puros**: `naive_sort` ✅, `data_structures_basics` ✅, `data_structures_advanced` ✅, `efficient_sort` ✅ |
+| [`core/algorithms/`](core/algorithms/) | **Fase 1 — Algoritmos Puros**: `naive_sort` ✅, `data_structures_basics` ✅, `data_structures_advanced` ✅, `efficient_sort` ✅, `distributed_sort` ✅ |
 
 ---
 
@@ -39,6 +39,9 @@ cd core/algorithms/data_structures_advanced && make run
 
 # Efficient Sort Tests
 cd core/algorithms/efficient_sort && make run
+
+# Distributed Sort Tests
+cd core/algorithms/distributed_sort && make run
 ```
 
 ---
