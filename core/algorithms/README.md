@@ -14,7 +14,7 @@ Los módulos de esta fase no enlazan con libc: usan `syscall` para el sistema y 
 | [`data_structures_basics/`](data_structures_basics/) | [06_Data_Structures_Basics](https://yorche3.github.io/programming_languages/core/algorithms/06_Data_Structures_Basics/) | `Makefile` + `test/` | 15 | ✅ |
 | [`data_structures_advanced/`](data_structures_advanced/) | [07_Data_Structures_Advanced](https://yorche3.github.io/programming_languages/core/algorithms/07_Data_Structures_Advanced/) | `Makefile` + `test/` | 23 | ✅ |
 | [`efficient_sort/`](efficient_sort/) | [08_Efficient_Sort](https://yorche3.github.io/programming_languages/core/algorithms/08_Efficient_Sort/) | `Makefile` + `test/` | 60 | ✅ |
-| `distributed_sort` | [09_Distributed_Sort](https://yorche3.github.io/programming_languages/core/algorithms/09_Distributed_Sort/) | — | — | 📋 |
+| [`distributed_sort/`](distributed_sort/) | [09_Distributed_Sort](https://yorche3.github.io/programming_languages/core/algorithms/09_Distributed_Sort/) | `Makefile` + `test/` | 28 | ✅ |
 | `searching` | [10_Searching](https://yorche3.github.io/programming_languages/core/algorithms/10_Searching/) | — | — | 📋 |
 
 > **ES:** Los módulos se listan en el orden canónico de la numeración `05_` a `10_`. Los pendientes se documentan al implementarse.
@@ -51,6 +51,9 @@ cd ../data_structures_advanced && make
 
 # Efficient Sort
 cd ../efficient_sort && make run
+
+# Distributed Sort
+cd ../distributed_sort && make run
 ```
 
 ---
